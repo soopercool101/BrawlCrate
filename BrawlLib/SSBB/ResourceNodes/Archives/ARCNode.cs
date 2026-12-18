@@ -1,3 +1,4 @@
+using AuroraLib.Compression;
 using AuroraLib.Compression.Formats.Nintendo;
 using BrawlLib.Internal;
 using BrawlLib.Internal.IO;
@@ -815,8 +816,7 @@ namespace BrawlLib.SSBB.ResourceNodes
                     using (FileStream outStream = new FileStream(outPath, FileMode.OpenOrCreate, FileAccess.ReadWrite,
                         FileShare.None, 8, FileOptions.SequentialScan))
                     {
-                        Compressor.Compact(new LZ11(), WorkingUncompressed.Address,
-                            WorkingUncompressed.Length, inStream);
+                        Compressor.Compact(new LZ11(), WorkingUncompressed.Address, WorkingUncompressed.Length, inStream);
                         outStream.SetLength(inStream.Length);
                         using (FileMap map = FileMap.FromStream(inStream))
                         {
@@ -875,6 +875,14 @@ namespace BrawlLib.SSBB.ResourceNodes
         {
             get => base.Compression;
             set => base.Compression = value;
+        }
+
+        [Browsable(true)]
+        [TypeConverter(typeof(CompressionQualityConverter))]
+        public override int CompressionQuality
+        {
+            get => base.CompressionQuality;
+            set => base.CompressionQuality = value;
         }
 
         internal ARCFileType _fileType;
