@@ -111,7 +111,7 @@ namespace BrawlLib.SSBB.ResourceNodes
             {
                 //Compress node to temp file
                 FileStream stream = new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
-                    FileShare.None, 0x8, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
+                    FileShare.None, 0x1000, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
                 try
                 {
                     Compressor.Compact(_compression, _entryOffset, _entryLength, stream, _compressionSettings);

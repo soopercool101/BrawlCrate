@@ -297,7 +297,7 @@ namespace BrawlLib.SSBB.ResourceNodes
             else
             {
                 using (FileStream inStream = new FileStream(Path.GetTempFileName(), FileMode.OpenOrCreate,
-                    FileAccess.ReadWrite, FileShare.None, 0x8, FileOptions.SequentialScan | FileOptions.DeleteOnClose))
+                    FileAccess.ReadWrite, FileShare.None, 0x1000, FileOptions.SequentialScan | FileOptions.DeleteOnClose))
                 {
                     using (FileStream outStream = new FileStream(outPath, FileMode.OpenOrCreate, FileAccess.ReadWrite,
                         FileShare.None, 8, FileOptions.SequentialScan))

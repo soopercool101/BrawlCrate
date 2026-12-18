@@ -4,6 +4,7 @@ using AuroraLib.Compression.Formats.Nintendo;
 using AuroraLib.Compression.Interfaces;
 using AuroraLib.Core;
 using AuroraLib.Core.Format;
+using AuroraLib.Core.IO;
 using BrawlLib.Internal;
 using BrawlLib.Internal.IO;
 using BrawlLib.SSBB.ResourceNodes;
@@ -73,12 +74,13 @@ namespace BrawlLib.Wii
                 if (decoder is ICompressionAlgorithm algorithm)
                 {
                     if (temp == null)
-                        temp = new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite, FileShare.Read, 8, FileOptions.RandomAccess | FileOptions.DeleteOnClose);
+                        temp = new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite, FileShare.Read, 0x8, FileOptions.RandomAccess | FileOptions.DeleteOnClose);
 
                     dSource.Compression = algorithm;
                     try
                     {
                         algorithm.Decompress(source, temp);
+                        temp.Flush();
                         return FileMap.FromStream(temp);
                     }
                     // When a misidentification occurs.
@@ -95,7 +97,9 @@ namespace BrawlLib.Wii
         }
 
         public static void Compact(ICompressionEncoder encoder, VoidPtr srcAddr, int srcLen, Stream outStream, CompressionSettings settings = default)
-            => encoder.Compress(new Span<byte>(srcAddr, srcLen), outStream, settings);
-
+        {
+            encoder.Compress(new Span<byte>(srcAddr, srcLen), outStream, settings);
+            outStream.Flush();
+        }
     }
 }
