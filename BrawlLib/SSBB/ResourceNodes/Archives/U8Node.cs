@@ -1,8 +1,8 @@
-﻿using BrawlLib.Internal;
+﻿using AuroraLib.Compression.Formats.Nintendo;
+using BrawlLib.Internal;
 using BrawlLib.Internal.IO;
 using BrawlLib.SSBB.Types;
 using BrawlLib.Wii;
-using BrawlLib.Wii.Compression;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -282,7 +282,7 @@ namespace BrawlLib.SSBB.ResourceNodes
 
         public void ExportCompressed(string outPath)
         {
-            if (_compression != CompressionType.None)
+            if (_compression != null)
             {
                 base.Export(outPath);
             }
@@ -294,8 +294,9 @@ namespace BrawlLib.SSBB.ResourceNodes
                     using (FileStream outStream = new FileStream(outPath, FileMode.OpenOrCreate, FileAccess.ReadWrite,
                         FileShare.None, 8, FileOptions.SequentialScan))
                     {
-                        Compressor.Compact(CompressionType.RunLengthYAZ0, WorkingUncompressed.Address,
-                            WorkingUncompressed.Length, inStream, this);
+                        Compressor.Compact(new Yaz0(), WorkingUncompressed.Address,
+                            WorkingUncompressed.Length, inStream);
+
                         outStream.SetLength(inStream.Length);
                         using (FileMap map = FileMap.FromStream(inStream))
                         {

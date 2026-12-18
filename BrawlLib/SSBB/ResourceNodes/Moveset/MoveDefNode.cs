@@ -2,7 +2,6 @@
 using BrawlLib.Internal.IO;
 using BrawlLib.SSBB.Types;
 using BrawlLib.Wii;
-using BrawlLib.Wii.Compression;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -108,14 +107,14 @@ namespace BrawlLib.SSBB.ResourceNodes
             _replSrc.Map = _replUncompSrc.Map = uncompMap;
 
             //If compressed, compress resulting data.
-            if (_compression != CompressionType.None)
+            if (_compression != null)
             {
                 //Compress node to temp file
                 FileStream stream = new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
                     FileShare.None, 0x8, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
                 try
                 {
-                    Compressor.Compact(_compression, _entryOffset, _entryLength, stream, this);
+                    Compressor.Compact(_compression, _entryOffset, _entryLength, stream);
                     _replSrc = new DataSource(
                         FileMap.FromStreamInternal(stream, FileMapProtect.Read, 0, (int) stream.Length), _compression);
                 }

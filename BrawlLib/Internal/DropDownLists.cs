@@ -1,7 +1,6 @@
 ﻿using BrawlLib.SSBB.ResourceNodes;
 using BrawlLib.SSBB.Types;
 using BrawlLib.Wii;
-using BrawlLib.Wii.Compression;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -794,15 +793,7 @@ namespace BrawlLib.Internal
         }
 
         public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context)
-        {
-            List<string> values = new List<string>();
-            foreach (int i in Compressor._supportedCompressionTypes)
-            {
-                values.Add(((CompressionType) i).ToString());
-            }
-
-            return new StandardValuesCollection(values);
-        }
+            => new StandardValuesCollection(Compressor.FormatSuggestion);
     }
 
     public class DropDownListRELModuleIDs : StringConverter

@@ -1,7 +1,7 @@
+using AuroraLib.Compression.Interfaces;
 using BrawlLib.Internal;
 using BrawlLib.Internal.IO;
 using BrawlLib.Wii;
-using BrawlLib.Wii.Compression;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -31,7 +31,7 @@ namespace BrawlLib.SSBB.ResourceNodes
         public VoidPtr Address;
         public int Length;
         public FileMap Map;
-        public CompressionType Compression;
+        public ICompressionAlgorithm Compression;
 
         public string Tag
         {
@@ -46,11 +46,11 @@ namespace BrawlLib.SSBB.ResourceNodes
             }
         }
 
-        public DataSource(VoidPtr addr, int len) : this(addr, len, CompressionType.None)
+        public DataSource(VoidPtr addr, int len) : this(addr, len, null)
         {
         }
 
-        public DataSource(VoidPtr addr, int len, CompressionType compression)
+        public DataSource(VoidPtr addr, int len, ICompressionAlgorithm compression)
         {
             Address = addr;
             Length = len;
@@ -58,11 +58,11 @@ namespace BrawlLib.SSBB.ResourceNodes
             Compression = compression;
         }
 
-        public DataSource(FileMap map) : this(map, CompressionType.None)
+        public DataSource(FileMap map) : this(map, null)
         {
         }
 
-        public DataSource(FileMap map, CompressionType compression)
+        public DataSource(FileMap map, ICompressionAlgorithm compression)
         {
             Address = map.Address;
             Length = map.Length;
@@ -70,11 +70,11 @@ namespace BrawlLib.SSBB.ResourceNodes
             Compression = compression;
         }
 
-        public DataSource(MemoryStream ms) : this(ms, CompressionType.None)
+        public DataSource(MemoryStream ms) : this(ms, null)
         {
         }
 
-        public DataSource(MemoryStream ms, CompressionType compression)
+        public DataSource(MemoryStream ms, ICompressionAlgorithm compression)
         {
             ms.Position = 0;
             Address = Marshal.AllocHGlobal((int) ms.Length);
@@ -94,7 +94,7 @@ namespace BrawlLib.SSBB.ResourceNodes
 
             Address = null;
             Length = 0;
-            Compression = CompressionType.None;
+            Compression = null;
         }
 
         public static bool operator ==(DataSource src1, DataSource src2)
@@ -134,7 +134,7 @@ namespace BrawlLib.SSBB.ResourceNodes
         protected internal DataSource _replSrc, _replUncompSrc;
 
         protected internal bool _changed, _merged, _disposed;
-        protected internal CompressionType _compression;
+        protected internal ICompressionAlgorithm _compression;
 
         public string _name, _origPath;
 
@@ -299,8 +299,8 @@ namespace BrawlLib.SSBB.ResourceNodes
         }
 
         public int Index => _parent == null ? -1 : _parent.Children.IndexOf(this);
-        [TypeConverter(typeof(HexIntConverter))] [DisplayName("Index (Hex)")] public int HexIndex => Index;
-        [Browsable(false)] public bool IsCompressed => _compression != CompressionType.None;
+        [TypeConverter(typeof(HexIntConverter))][DisplayName("Index (Hex)")] public int HexIndex => Index;
+        [Browsable(false)] public bool IsCompressed => _compression != null;
 
         //Properties or compression have changed
         [Browsable(false)]
@@ -399,19 +399,21 @@ namespace BrawlLib.SSBB.ResourceNodes
         [TypeConverter(typeof(DropDownListCompression))]
         public virtual string Compression
         {
-            get => _compression.ToString();
+            get => _compression == null ? Compressor.NONE : _compression.Info.FullName;
             set
             {
-                if (Enum.TryParse(value, out CompressionType type))
-                {
-                    if (type == _compression)
-                    {
-                        return;
-                    }
 
-                    if (Array.IndexOf(Compressor._supportedCompressionTypes, type) != -1)
+
+                if (value == Compressor.NONE)
+                {
+                    _compression = null;
+                }
+                else
+                {
+                    var info = Compressor.GetFormatInfo(value);
+                    if (info != null && info.CreateInstance() is ICompressionAlgorithm algorithm)
                     {
-                        _compression = type;
+                        _compression = algorithm;
                         _changed = true;
                     }
                 }
@@ -875,13 +877,13 @@ namespace BrawlLib.SSBB.ResourceNodes
 
             if (supportsCompression)
             {
-                FileMap uncompMap = Compressor.TryExpand(ref _replSrc, false);
+                FileMap uncompMap = Compressor.TryExpand(ref _replSrc);
                 _compression = _replSrc.Compression;
                 _replUncompSrc = uncompMap != null ? new DataSource(uncompMap) : _replSrc;
             }
             else
             {
-                _compression = CompressionType.None;
+                _compression = null;
                 _replUncompSrc = _replSrc;
             }
 
@@ -1007,14 +1009,14 @@ namespace BrawlLib.SSBB.ResourceNodes
             _replSrc.Map = _replUncompSrc.Map = uncompMap;
 
             //If compressed, compress resulting data.
-            if (_compression != CompressionType.None)
+            if (_compression != null)
             {
                 //Compress node to temp file
                 FileStream stream = new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
                     FileShare.None, 0x8, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
                 try
                 {
-                    Compressor.Compact(_compression, uncompMap.Address, uncompMap.Length, stream, this);
+                    Compressor.Compact(_compression, uncompMap.Address, uncompMap.Length, stream);
                     _replSrc = new DataSource(
                         FileMap.FromStreamInternal(stream, FileMapProtect.Read, 0, (int) stream.Length), _compression);
                 }
@@ -1060,7 +1062,7 @@ namespace BrawlLib.SSBB.ResourceNodes
         {
             Memory.Move(address, WorkingSource.Address, (uint) length);
             DataSource newsrc = new DataSource(address, length);
-            if (_compression == CompressionType.None)
+            if (_compression == null)
             {
                 if (_children != null)
                 {
@@ -1084,7 +1086,7 @@ namespace BrawlLib.SSBB.ResourceNodes
 
         internal virtual void OnParentMoved(int offset)
         {
-            if (_compression == CompressionType.None)
+            if (_compression == null)
             {
                 if (_replSrc != DataSource.Empty)
                 {
@@ -1162,7 +1164,7 @@ namespace BrawlLib.SSBB.ResourceNodes
         {
             if (IsDirty || force)
             {
-                if (_compression == CompressionType.None)
+                if (_compression == null)
                 {
                     return _calcSize = OnCalculateSize(force);
                 }
@@ -1467,7 +1469,7 @@ namespace BrawlLib.SSBB.ResourceNodes
             EnumTypeInternal(nodes, type);
             if (nodes[0] is BRESEntryNode)
             {
-                attemptedArc = ((BRESEntryNode) nodes[0]).BRESNode.Parent;
+                attemptedArc = ((BRESEntryNode)nodes[0]).BRESNode.Parent;
             }
             else if (nodes[0] is ARCEntryNode)
             {
