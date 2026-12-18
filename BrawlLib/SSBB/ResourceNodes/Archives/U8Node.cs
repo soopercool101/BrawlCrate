@@ -25,6 +25,14 @@ namespace BrawlLib.SSBB.ResourceNodes
             set => base.Compression = value;
         }
 
+        [Browsable(true)]
+        [TypeConverter(typeof(CompressionQualityConverter))]
+        public override int CompressionQuality
+        {
+            get => base.CompressionQuality;
+            set => base.CompressionQuality = value;
+        }
+
         public override void OnPopulate()
         {
             U8Entry* first = Header->Entries;

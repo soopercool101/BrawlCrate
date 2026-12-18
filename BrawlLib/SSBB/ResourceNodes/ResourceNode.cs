@@ -1,3 +1,4 @@
+using AuroraLib.Compression;
 using AuroraLib.Compression.Interfaces;
 using BrawlLib.Internal;
 using BrawlLib.Internal.IO;
@@ -135,9 +136,9 @@ namespace BrawlLib.SSBB.ResourceNodes
 
         protected internal bool _changed, _merged, _disposed;
         protected internal ICompressionAlgorithm _compression;
+        protected internal CompressionSettings _compressionSettings = 12;
 
         public string _name, _origPath;
-
 
         public ResourceNode _parent;
         public List<ResourceNode> _children = new List<ResourceNode>();
@@ -402,10 +403,9 @@ namespace BrawlLib.SSBB.ResourceNodes
             get => _compression == null ? Compressor.NONE : _compression.Info.FullName;
             set
             {
-
-
                 if (value == Compressor.NONE)
                 {
+                    _changed = _compression != null;
                     _compression = null;
                 }
                 else
@@ -416,6 +416,24 @@ namespace BrawlLib.SSBB.ResourceNodes
                         _compression = algorithm;
                         _changed = true;
                     }
+                }
+            }
+        }
+
+        [Browsable(false)]
+        [TypeConverter(typeof(CompressionQualityConverter))]
+        public virtual int CompressionQuality
+        {
+            get => _compression == null ? -1 : _compressionSettings.Quality;
+            set
+            {
+                if (value < 0 || value > 15)
+                    return;
+
+                if (_compressionSettings.Quality != value)
+                {
+                    _compressionSettings = new CompressionSettings(value);
+                    _changed = true;
                 }
             }
         }
@@ -1016,7 +1034,7 @@ namespace BrawlLib.SSBB.ResourceNodes
                     FileShare.None, 0x8, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
                 try
                 {
-                    Compressor.Compact(_compression, uncompMap.Address, uncompMap.Length, stream);
+                    Compressor.Compact(_compression, uncompMap.Address, uncompMap.Length, stream, _compressionSettings);
                     _replSrc = new DataSource(
                         FileMap.FromStreamInternal(stream, FileMapProtect.Read, 0, (int) stream.Length), _compression);
                 }

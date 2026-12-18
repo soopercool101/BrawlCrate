@@ -796,6 +796,46 @@ namespace BrawlLib.Internal
             => new StandardValuesCollection(Compressor.FormatSuggestion);
     }
 
+    public class CompressionQualityConverter : Int32Converter
+    {
+        private static readonly int[] QualityLevels = { 0, 4, 8, 12, 15 };
+
+        private static readonly string[] QualityNames = { "Fastest", "Very Fast", "Balanced", "Optimal", "Maximum" };
+
+        public override bool GetStandardValuesSupported(ITypeDescriptorContext context) => true;
+
+        public override bool GetStandardValuesExclusive(ITypeDescriptorContext context) => true;
+
+        public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context)
+            => new StandardValuesCollection(QualityLevels);
+
+        public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture,object value,Type destinationType)
+        {
+            if (destinationType == typeof(string) && value is int quality)
+            {
+                int index = Array.IndexOf(QualityLevels, quality);
+
+                if (index >= 0)
+                    return QualityNames[index];
+            }
+
+            return base.ConvertTo(context, culture, value, destinationType);
+        }
+
+        public override object ConvertFrom(ITypeDescriptorContext context,CultureInfo culture,object value)
+        {
+            if (value is string name)
+            {
+                int index = Array.IndexOf(QualityNames, name);
+
+                if (index >= 0)
+                    return QualityLevels[index];
+            }
+
+            return base.ConvertFrom(context, culture, value);
+        }
+    }
+
     public class DropDownListRELModuleIDs : StringConverter
     {
         public override bool GetStandardValuesSupported(ITypeDescriptorContext context)

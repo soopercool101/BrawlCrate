@@ -114,7 +114,7 @@ namespace BrawlLib.SSBB.ResourceNodes
                     FileShare.None, 0x8, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
                 try
                 {
-                    Compressor.Compact(_compression, _entryOffset, _entryLength, stream);
+                    Compressor.Compact(_compression, _entryOffset, _entryLength, stream, _compressionSettings);
                     _replSrc = new DataSource(
                         FileMap.FromStreamInternal(stream, FileMapProtect.Read, 0, (int) stream.Length), _compression);
                 }
