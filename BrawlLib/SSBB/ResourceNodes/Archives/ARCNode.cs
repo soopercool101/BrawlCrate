@@ -1,8 +1,9 @@
+using AuroraLib.Compression;
+using AuroraLib.Compression.Formats.Nintendo;
 using BrawlLib.Internal;
 using BrawlLib.Internal.IO;
 using BrawlLib.SSBB.Types;
 using BrawlLib.Wii;
-using BrawlLib.Wii.Compression;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -438,14 +439,10 @@ namespace BrawlLib.SSBB.ResourceNodes
             {
                 if (_parent is ARCNode)
                 {
-                    if (((ARCNode) _parent).IsStage && Properties.Settings.Default.AutoCompressStages)
+                    if (((ARCNode)_parent).IsStage && Properties.Settings.Default.AutoCompressStages)
                     {
-                        // Console.WriteLine(_parent._name);
-                        if (Enum.TryParse("ExtendedLZ77", out CompressionType type))
-                        {
-                            _compression = type;
-                            SignalPropertyChange();
-                        }
+                        _compression = new LZ11();
+                        SignalPropertyChange();
                     }
                 }
             }
@@ -807,20 +804,19 @@ namespace BrawlLib.SSBB.ResourceNodes
         public void ExportPCS(string outPath)
         {
             Rebuild();
-            if (_compression != CompressionType.None || !Properties.Settings.Default.AutoCompressFighterPCS)
+            if (_compression != null || !Properties.Settings.Default.AutoCompressFighterPCS)
             {
                 base.Export(outPath);
             }
             else
             {
                 using (FileStream inStream = new FileStream(Path.GetTempFileName(), FileMode.OpenOrCreate,
-                    FileAccess.ReadWrite, FileShare.None, 0x8, FileOptions.SequentialScan | FileOptions.DeleteOnClose))
+                    FileAccess.ReadWrite, FileShare.None, 0x1000, FileOptions.SequentialScan | FileOptions.DeleteOnClose))
                 {
                     using (FileStream outStream = new FileStream(outPath, FileMode.OpenOrCreate, FileAccess.ReadWrite,
                         FileShare.None, 8, FileOptions.SequentialScan))
                     {
-                        Compressor.Compact(CompressionType.ExtendedLZ77, WorkingUncompressed.Address,
-                            WorkingUncompressed.Length, inStream, this);
+                        Compressor.Compact(new LZ11(), WorkingUncompressed.Address, WorkingUncompressed.Length, inStream);
                         outStream.SetLength(inStream.Length);
                         using (FileMap map = FileMap.FromStream(inStream))
                         {
@@ -879,6 +875,14 @@ namespace BrawlLib.SSBB.ResourceNodes
         {
             get => base.Compression;
             set => base.Compression = value;
+        }
+
+        [Browsable(true)]
+        [TypeConverter(typeof(CompressionQualityConverter))]
+        public override int CompressionQuality
+        {
+            get => base.CompressionQuality;
+            set => base.CompressionQuality = value;
         }
 
         internal ARCFileType _fileType;
