@@ -1,5 +1,6 @@
 using AuroraLib.Compression;
 using AuroraLib.Compression.Interfaces;
+using AuroraLib.Core.IO;
 using BrawlLib.Internal;
 using BrawlLib.Internal.IO;
 using BrawlLib.Wii;
@@ -1031,12 +1032,13 @@ namespace BrawlLib.SSBB.ResourceNodes
             {
                 //Compress node to temp file
                 FileStream stream = new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
-                    FileShare.None, 0x8, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
+                    FileShare.None, 0x1000, FileOptions.DeleteOnClose | FileOptions.SequentialScan);
                 try
                 {
-                    Compressor.Compact(_compression, uncompMap.Address, uncompMap.Length, stream, _compressionSettings);
-                    _replSrc = new DataSource(
-                        FileMap.FromStreamInternal(stream, FileMapProtect.Read, 0, (int) stream.Length), _compression);
+
+                    Compressor.Compact(_compression, uncompMap.Address, uncompMap.Length, new BufferedStream(stream), _compressionSettings);
+
+                    _replSrc = new DataSource(FileMap.FromStreamInternal(stream, FileMapProtect.Read, 0, (int) stream.Length), _compression);
                 }
                 catch (Exception)
                 {
