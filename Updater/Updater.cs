@@ -1288,11 +1288,6 @@ namespace Updater
                     sw.WriteLine("del StageBox.exe /s /f /q");
                 }
 
-                if (File.Exists(AppPath + "/color_smash.exe"))
-                {
-                    sw.WriteLine("del color_smash.exe /s /f /q");
-                }
-
                 if (File.Exists(AppPath + "/sawndz.exe"))
                 {
                     sw.WriteLine("del sawndz.exe /s /f /q");

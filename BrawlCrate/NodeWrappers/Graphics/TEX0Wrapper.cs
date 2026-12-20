@@ -51,6 +51,7 @@ namespace BrawlCrate.NodeWrappers
 
         private static readonly ToolStripMenuItem ColorSmashSelectedToolStripMenuItem =
             new ToolStripMenuItem("&Color Smash", null, ColorSmash.ColorSmashTex0, Keys.Control | Keys.Shift | Keys.C);
+        private static readonly ToolStripSeparator ColorSmashToolStripSeparator = new ToolStripSeparator();
 
         private static readonly ToolStripMenuItem ExportSelectedToolStripMenuItem =
             new ToolStripMenuItem("&Export Selected", null, ExportSelectedAction, Keys.Control | Keys.E);
@@ -81,7 +82,7 @@ namespace BrawlCrate.NodeWrappers
 
             MultiSelectMenu = new ContextMenuStrip();
             MultiSelectMenu.Items.Add(ColorSmashSelectedToolStripMenuItem);
-            MultiSelectMenu.Items.Add(new ToolStripSeparator());
+            MultiSelectMenu.Items.Add(ColorSmashToolStripSeparator);
             MultiSelectMenu.Items.Add(ExportSelectedToolStripMenuItem);
             MultiSelectMenu.Items.Add(DeleteSelectedToolStripMenuItem);
             MultiSelectMenu.Opening += MultiMenuOpening;
@@ -133,6 +134,8 @@ namespace BrawlCrate.NodeWrappers
         private static void MultiMenuClosing(object sender, ToolStripDropDownClosingEventArgs e)
         {
             ColorSmashSelectedToolStripMenuItem.Enabled = true;
+            ColorSmashSelectedToolStripMenuItem.Visible = true;
+            ColorSmashToolStripSeparator.Visible = true;
             ColorSmashSelectedToolStripMenuItem.ToolTipText = null;
             DeleteSelectedToolStripMenuItem.Visible = true;
             DeleteSelectedToolStripMenuItem.Enabled = true;
@@ -148,12 +151,12 @@ namespace BrawlCrate.NodeWrappers
             
             if (!ColorSmash.CanRunColorSmash)
             {
-                ColorSmashSelectedToolStripMenuItem.Enabled = false;
-                ColorSmashSelectedToolStripMenuItem.ToolTipText = @"color_smash.exe cannot be found, likely due to antivirus software. Please reinstall BrawlCrate.";
+                ColorSmashSelectedToolStripMenuItem.Enabled = ColorSmashSelectedToolStripMenuItem.Visible = ColorSmashToolStripSeparator.Visible = false;
+                ColorSmashSelectedToolStripMenuItem.ToolTipText = @"color_smash.exe cannot be found.";
             }
             else
             {
-                ColorSmashSelectedToolStripMenuItem.Enabled = ColorSmashSelectedToolStripMenuItem.Visible =
+                ColorSmashSelectedToolStripMenuItem.Enabled = ColorSmashSelectedToolStripMenuItem.Visible = ColorSmashToolStripSeparator.Visible =
                     selectedCheck && MainForm.Instance.resourceTree.SelectedNodes.All(o =>
                         ((TEX0Wrapper) o)?._resource.Parent == w._resource.Parent);
             }

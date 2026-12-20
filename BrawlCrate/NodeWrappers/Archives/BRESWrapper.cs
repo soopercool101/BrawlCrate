@@ -254,10 +254,10 @@ namespace BrawlCrate.NodeWrappers
 
             DuplicateToolStripMenuItem.Enabled = w.Parent != null;
             ReplaceToolStripMenuItem.Enabled = w.Parent != null;
-            ColorSmashImportToolStripMenuItem.Enabled = ColorSmash.CanRunColorSmash;
+            ColorSmashImportToolStripMenuItem.Visible = ColorSmashImportToolStripMenuItem.Enabled = ColorSmash.CanRunColorSmash;
             if(!ColorSmash.CanRunColorSmash)
             {
-                ColorSmashImportToolStripMenuItem.ToolTipText = "color_smash.exe cannot be found, likely due to antivirus software. Please reinstall BrawlCrate.";
+                ColorSmashImportToolStripMenuItem.ToolTipText = "color_smash.exe cannot be found.";
             }
             RestoreToolStripMenuItem.Enabled = w._resource.IsDirty || w._resource.IsBranch;
             MoveUpToolStripMenuItem.Enabled = w.PrevNode != null;
