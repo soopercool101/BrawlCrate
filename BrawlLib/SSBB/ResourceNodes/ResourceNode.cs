@@ -1,6 +1,5 @@
 using AuroraLib.Compression;
 using AuroraLib.Compression.Interfaces;
-using AuroraLib.Core.IO;
 using BrawlLib.Internal;
 using BrawlLib.Internal.IO;
 using BrawlLib.Wii;
@@ -137,7 +136,7 @@ namespace BrawlLib.SSBB.ResourceNodes
 
         protected internal bool _changed, _merged, _disposed;
         protected internal ICompressionAlgorithm _compression;
-        protected internal CompressionSettings _compressionSettings = 12;
+        protected internal CompressionSettings _compressionSettings = Properties.Settings.Default.DefaultCompressionQuality;
 
         public string _name, _origPath;
 
