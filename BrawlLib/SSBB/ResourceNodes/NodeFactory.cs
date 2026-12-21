@@ -104,7 +104,7 @@ namespace BrawlLib.SSBB.ResourceNodes
                         || ForcedExtensions.ContainsKey(ext) &&
                         (node = Activator.CreateInstance(ForcedExtensions[ext]) as ResourceNode) != null)
                     {
-                        FileMap uncompressedMap = Compressor.TryExpand(ref source, false);
+                        FileMap uncompressedMap = Compressor.TryExpand(ref source);
                         if (uncompressedMap != null)
                         {
                             node.Initialize(parent, source, new DataSource(uncompressedMap));
@@ -162,7 +162,7 @@ namespace BrawlLib.SSBB.ResourceNodes
                 FileMap uncompressedMap = null;
                 if (supportCompression)
                 {
-                    uncompressedMap = Compressor.TryExpand(ref source, false);
+                    uncompressedMap = Compressor.TryExpand(ref source);
                 }
 
                 if (uncompressedMap != null)

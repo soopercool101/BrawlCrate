@@ -1,270 +1,105 @@
-﻿using BrawlLib.Internal;
+﻿using AuroraLib.Compression;
+using AuroraLib.Compression.Formats.Common;
+using AuroraLib.Compression.Formats.Nintendo;
+using AuroraLib.Compression.Interfaces;
+using AuroraLib.Core;
+using AuroraLib.Core.Format;
+using AuroraLib.Core.IO;
+using BrawlLib.Internal;
 using BrawlLib.Internal.IO;
 using BrawlLib.SSBB.ResourceNodes;
-using BrawlLib.SSBB.Types;
-using BrawlLib.Wii.Compression;
 using System;
+using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Windows.Forms;
+using System.Reflection;
 
 namespace BrawlLib.Wii
 {
-    [Serializable]
-    public class InvalidCompressionException : Exception
-    {
-        public InvalidCompressionException()
-        {
-        }
-
-        public InvalidCompressionException(string message) : base(message)
-        {
-        }
-
-        public InvalidCompressionException(string message, Exception inner) : base(message, inner)
-        {
-        }
-
-        protected InvalidCompressionException(
-            System.Runtime.Serialization.SerializationInfo info,
-            System.Runtime.Serialization.StreamingContext context)
-            : base(info, context)
-        {
-        }
-    }
-
     public static unsafe class Compressor
     {
-        private const int CompressBufferLen = 0x60;
+        internal const string NONE = "None";
 
-        internal static CompressionType[] _supportedCompressionTypes =
+        internal static readonly FormatDictionary SupportedFormats = new FormatDictionary(new Assembly[]
         {
-            CompressionType.None,
-            CompressionType.LZ77,
-            CompressionType.ExtendedLZ77,
-            CompressionType.RunLength,
-            CompressionType.RunLengthYAZ0,
-            CompressionType.RunLengthYAY0
+            typeof(LZSS).Assembly,    // Base algorithms assembly
+            typeof(Yaz0).Assembly     // Nintendo algorithms assembly
+            //typeof(PRS).Assembly     // Sega algorithms assembly
+        });
+
+        internal static IFormatInfo GetFormatInfo(string algo)
+        {
+            if (algo == NONE)
+                return null;
+
+            algo = algo.ToLower();
+            foreach (var format in SupportedFormats.Values)
+            {
+                if (format.FullName.ToLower() == algo || format.MIMEType.ToString() == algo || format.Class?.Name.ToLower() == algo)
+                {
+                    return format;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Formats that we display as a suggestion
+        /// </summary>
+        internal static List<string> FormatSuggestion = new List<string>()
+        {
+            NONE,
+            new LZ10().Info.FullName,
+            new LZ11().Info.FullName,
+            new Yaz0().Info.FullName,
+            new Yay0().Info.FullName,
+            new HUF20().Info.FullName,
+            new RLE30().Info.FullName,
+            new LZ40().Info.FullName,
+            new LZ60().Info.FullName,
+            new ZLib().Info.FullName
         };
 
-        public static bool Supports(CompressionType type)
+        public static FileMap TryExpand(ref DataSource dSource) => TryExpand(ref dSource, Path.GetFileName(dSource.Map?.FilePath));
+        public static FileMap TryExpand(ref DataSource dSource, string fileName)
         {
-            return type != CompressionType.None && _supportedCompressionTypes.Contains(type);
-        }
+            if (fileName == null) fileName = "."; // An empty name would result in formats without an identifier also being checked.
+            Stream source = new ReadOnlySpan<byte>(dSource.Address, dSource.Length).AsReadOnlyStream();
+            FileStream temp = null;
 
-        private const string _characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-
-        public static CompressionType GetAlgorithm(DataSource source)
-        {
-            return GetAlgorithm(source.Address, source.Length);
-        }
-
-        public static CompressionType GetAlgorithm(VoidPtr addr, int length)
-        {
-            if (length < 4)
+            // Try to identify the compression format.
+            foreach (IFormatInfo format in SupportedFormats.Identify(source, fileName))
             {
-                return CompressionType.None;
-            }
-            BinTag compTag = *(BinTag*) addr;
-            if (compTag == YAZ0.Tag)
-            {
-                return CompressionType.RunLengthYAZ0;
-            }
-
-            if (compTag == YAY0.Tag)
-            {
-                return CompressionType.RunLengthYAY0;
-            }
-
-            CompressionHeader* cmpr = (CompressionHeader*) addr;
-
-            if (cmpr->ExpandedSize < length)
-            {
-                return CompressionType.None;
-            }
-
-            if (!cmpr->HasLegitCompression())
-            {
-                return CompressionType.None;
-            }
-
-            //Check to make sure we're not reading a tag
-            if (IsTag((byte*) addr))
-            {
-                return CompressionType.None;
-            }
-
-            return cmpr->Algorithm;
-        }
-
-        public static uint GetExpandedLength(VoidPtr addr, int length)
-        {
-            BinTag compTag = *(BinTag*) addr;
-            if (compTag == YAZ0.Tag)
-            {
-                return ((YAZ0*) addr)->_unCompDataLen;
-            }
-
-            if (compTag == YAY0.Tag)
-            {
-                return ((YAY0*) addr)->_unCompDataLen;
-            }
-
-            return ((CompressionHeader*) addr)->ExpandedSize;
-        }
-
-        private static bool IsTag(byte* c)
-        {
-            char[] chars = _characters.ToCharArray();
-            byte[] tag = {c[0], c[1], c[2], c[3]};
-            if (Array.IndexOf(chars, (char) tag[0]) >= 0 &&
-                Array.IndexOf(chars, (char) tag[1]) >= 0 &&
-                Array.IndexOf(chars, (char) tag[2]) >= 0 &&
-                Array.IndexOf(chars, (char) tag[3]) >= 0)
-            {
-                return true;
-            }
-
-            return false;
-        }
-
-        private static bool Test(CompressionType alg, VoidPtr src)
-        {
-            byte* buffer = stackalloc byte[CompressBufferLen];
-            if (alg == CompressionType.RunLengthYAZ0)
-            {
-                Expand((YAZ0*) src, buffer, CompressBufferLen);
-            }
-            else if (alg == CompressionType.RunLengthYAY0)
-            {
-                Expand((YAY0*) src, buffer, CompressBufferLen);
-            }
-            else
-            {
-                Expand((CompressionHeader*) src, buffer, CompressBufferLen);
-            }
-
-            if (NodeFactory.GetRaw(buffer, CompressBufferLen) != null)
-            {
-                return true;
-            }
-
-            return false;
-        }
-
-        public static FileMap TryExpand(ref DataSource source, bool doTest = true)
-        {
-            FileMap decompressedMap = null;
-            CompressionType algorithm = GetAlgorithm(source);
-            if (Supports(source.Compression = algorithm))
-            {
-                try
+                // Create an instance of the detected format.
+                var decoder = format.CreateInstance();
+                if (decoder is ICompressionAlgorithm algorithm)
                 {
-                    if (doTest && !Test(algorithm, source.Address))
+                    if (temp == null)
+                        temp = new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite, FileShare.Read, 0x8, FileOptions.RandomAccess | FileOptions.DeleteOnClose);
+
+                    dSource.Compression = algorithm;
+                    try
                     {
-                        return null;
+                        algorithm.Decompress(source, temp);
+                        temp.Flush();
+                        return FileMap.FromStream(temp);
                     }
-
-                    uint len = 0;
-                    if (algorithm == CompressionType.RunLengthYAZ0)
-                    {
-                        len = *(buint*) (source.Address + 4);
-                        decompressedMap = FileMap.FromTempFile((int) len);
-                        Expand((YAZ0*) source.Address, decompressedMap.Address, decompressedMap.Length);
-                    }
-                    else if (algorithm == CompressionType.RunLengthYAY0)
-                    {
-                        len = *(buint*) (source.Address + 4);
-                        decompressedMap = FileMap.FromTempFile((int) len);
-                        Expand((YAY0*) source.Address, decompressedMap.Address, decompressedMap.Length);
-                    }
-                    else
-                    {
-                        CompressionHeader* hdr = (CompressionHeader*) source.Address;
-                        len = hdr->ExpandedSize;
-
-                        decompressedMap = FileMap.FromTempFile((int) len);
-                        Expand(hdr, decompressedMap.Address, decompressedMap.Length);
-                    }
-                }
-                catch (InvalidCompressionException e)
-                {
-                    MessageBox.Show(e.ToString());
+                    // When a misidentification occurs.
+                    catch (Exception) { }
+                    temp.SetLength(0);
+                    source.Position = 0;
                 }
             }
 
-            return decompressedMap;
+            // Not compressed or not supported.
+            dSource.Compression = null;
+            temp?.Close();
+            return null;
         }
 
-        public static void Expand(CompressionHeader* header, VoidPtr dstAddr, int dstLen)
+        public static void Compact(ICompressionEncoder encoder, VoidPtr srcAddr, int srcLen, Stream outStream, CompressionSettings settings = default)
         {
-            switch (header->Algorithm)
-            {
-                case CompressionType.LZ77:
-                case CompressionType.ExtendedLZ77:
-                {
-                    LZ77.Expand(header, dstAddr, dstLen);
-                    break;
-                }
-
-                case CompressionType.RunLength:
-                {
-                    RunLength.Expand(header, dstAddr, dstLen);
-                    break;
-                }
-
-                //case CompressionType.Huffman: { Huffman.Expand(header, dstAddr, dstLen); break; }
-                //case CompressionType.Differential: { Differential.Expand(header, dstAddr, dstLen); break; }
-                default:
-                    throw new InvalidCompressionException("Unknown compression type.");
-            }
-        }
-
-        public static void Expand(YAZ0* header, VoidPtr dstAddr, int dstLen)
-        {
-            RunLength.ExpandYAZ0(header, dstAddr, dstLen);
-        }
-
-        public static void Expand(YAY0* header, VoidPtr dstAddr, int dstLen)
-        {
-            RunLength.ExpandYAY0(header, dstAddr, dstLen);
-        }
-
-        public static void Compact(CompressionType type, VoidPtr srcAddr, int srcLen, Stream outStream,
-                                   ResourceNode r)
-        {
-            switch (type)
-            {
-                case CompressionType.LZ77:
-                {
-                    LZ77.Compact(srcAddr, srcLen, outStream, r, false);
-                    break;
-                }
-
-                case CompressionType.ExtendedLZ77:
-                {
-                    LZ77.Compact(srcAddr, srcLen, outStream, r, true);
-                    break;
-                }
-
-                case CompressionType.RunLength:
-                {
-                    RunLength.Compact(srcAddr, srcLen, outStream, r);
-                    break;
-                }
-
-                case CompressionType.RunLengthYAZ0:
-                {
-                    RunLength.CompactYAZ0(srcAddr, srcLen, outStream, r);
-                    break;
-                }
-
-                case CompressionType.RunLengthYAY0:
-                {
-                    RunLength.CompactYAY0(srcAddr, srcLen, outStream, r);
-                    break;
-                }
-            }
+            encoder.Compress(new Span<byte>(srcAddr, srcLen), outStream, settings);
+            outStream.Flush();
         }
     }
 }

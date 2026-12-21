@@ -1,8 +1,8 @@
-﻿using BrawlLib.Internal;
+﻿using AuroraLib.Compression.Formats.Nintendo;
+using BrawlLib.Internal;
 using BrawlLib.Internal.IO;
 using BrawlLib.SSBB.Types;
 using BrawlLib.Wii;
-using BrawlLib.Wii.Compression;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -23,6 +23,14 @@ namespace BrawlLib.SSBB.ResourceNodes
         {
             get => base.Compression;
             set => base.Compression = value;
+        }
+
+        [Browsable(true)]
+        [TypeConverter(typeof(CompressionQualityConverter))]
+        public override int CompressionQuality
+        {
+            get => base.CompressionQuality;
+            set => base.CompressionQuality = value;
         }
 
         public override void OnPopulate()
@@ -282,20 +290,21 @@ namespace BrawlLib.SSBB.ResourceNodes
 
         public void ExportCompressed(string outPath)
         {
-            if (_compression != CompressionType.None)
+            if (_compression != null)
             {
                 base.Export(outPath);
             }
             else
             {
                 using (FileStream inStream = new FileStream(Path.GetTempFileName(), FileMode.OpenOrCreate,
-                    FileAccess.ReadWrite, FileShare.None, 0x8, FileOptions.SequentialScan | FileOptions.DeleteOnClose))
+                    FileAccess.ReadWrite, FileShare.None, 0x1000, FileOptions.SequentialScan | FileOptions.DeleteOnClose))
                 {
                     using (FileStream outStream = new FileStream(outPath, FileMode.OpenOrCreate, FileAccess.ReadWrite,
                         FileShare.None, 8, FileOptions.SequentialScan))
                     {
-                        Compressor.Compact(CompressionType.RunLengthYAZ0, WorkingUncompressed.Address,
-                            WorkingUncompressed.Length, inStream, this);
+                        Compressor.Compact(new Yaz0(), WorkingUncompressed.Address,
+                            WorkingUncompressed.Length, inStream);
+
                         outStream.SetLength(inStream.Length);
                         using (FileMap map = FileMap.FromStream(inStream))
                         {
